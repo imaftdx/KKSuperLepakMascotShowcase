@@ -40,7 +40,6 @@ function btn(id,t,fn){let b=document.createElement('button');b.textContent=t;b.o
 for(let j=0;j<2;j++){$('poses').insertAdjacentHTML('beforeend','<div class=row><button id=b'+j+'>'+['Kent','Kate'][j]+'</button><select aria-label="Pose '+(j+1)+'" id=p'+j+'>'+poses.map(t=>'<option>'+t+'</option>').join('')+'</select></div>');}
 for(let j=0;j<2;j++){$('b'+j).onclick=()=>select(j);$('p'+j).onchange=e=>{let prev={...items[1-j]};items[j].p=e.target.selectedIndex;position();Object.assign(items[1-j],prev);remember();select(j);draw()}}
 for(let [j,c] of ['#fff2dd','#ffce28','#f7831e','#00843d','#ed1c24'].entries()){let b=btn('colors','',()=>{bg=c;stop();guide()});b.className='sw';b.style.background=c;b.title=['Cream','Yellow','Orange','Green','Red'][j]}
-for(let t of ['⚡','⭐','🩴','❤️','JOM!','KK','Gasing'])btn('stick',t,()=>{items.push({name:t,x:720,y:460,s:.9,show:true,flip:false});select(items.length-1)})
 for(let j=1;j<=4;j++)$('labels').insertAdjacentHTML('beforeend','<input maxlength=24 placeholder="Photo '+j+'">')
 $('flip').onclick=()=>{items[chosen].flip=!items[chosen].flip;remember()}
 $('size').oninput=e=>{custom=true;items[chosen].s=+e.target.value;remember()}
@@ -85,4 +84,4 @@ $('feedback').textContent='';$('done').showModal();P.classList.remove('print');v
 $('preview').onclick=printStrip;$('back').onclick=()=>$('done').close()
 $('save').onclick=()=>{let a=document.createElement('a');a.download='KK-Snap-Lepak.png';a.href=P.toDataURL();a.click()}
 $('share').onclick=()=>P.toBlob(async b=>{let files=[new File([b],'KK-Snap.png',{type:'image/png'})];try{if(!navigator.canShare?.({files}))throw Error();await navigator.share({files})}catch(e){if(e.name!=='AbortError')$('feedback').textContent='Use Save PNG, then share from your photos.'}})
-init();Promise.all([...Array.from({length:8},(_,i)=>'mas'+i+'.webp'),'logo.png','gasing.png'].map(async(s,i)=>{let a=assets[i]=new Image();a.src=s;await a.decode()})).then(()=>{ready=true;openFrame(0);loop();update();say('Tap the red shutter to take a photo.')}).catch(()=>say('Missing artwork. Reload or check the uploaded files.'))
+init();Promise.all([...Array.from({length:8},(_,i)=>'mas'+i+'.webp'),'logo.png'].map(async(s,i)=>{let a=assets[i]=new Image();a.src=s;await a.decode()})).then(()=>{ready=true;openFrame(0);loop();update();say('Tap the red shutter to take a photo.')}).catch(()=>say('Missing artwork. Reload or check the uploaded files.'))
