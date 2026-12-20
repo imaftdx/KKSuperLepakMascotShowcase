@@ -172,7 +172,7 @@ while(source===V&&(performance.now()<turningUntil||V.readyState<2||!V.videoWidth
  await wait(40)
 }
 if(key!==token)return
-draw();let img=new Image();img.src=F.toDataURL();await img.decode();if(key!==token)return;shots[j]=img;redo=-1;play('snap');$('flash').animate([{background:'white'},{background:'transparent'}],150);update();say('Photo '+(j+1)+' saved.');await wait(380);if(key!==token)return;if(shots.length<4)pose(shots.length)
+draw();let img=new Image();img.src=F.toDataURL();await img.decode();if(key!==token)return;shots[j]=img;redo=-1;play('shutter-v9');$('flash').animate([{background:'white'},{background:'transparent'}],150);update();say('Photo '+(j+1)+' saved.');await wait(380);if(key!==token)return;if(shots.length<4)pose(shots.length)
 }while($('mode').selectedIndex&&shots.length<4)
 busy=false;update();if(shots.length===4)printStrip()}
 $('reset').onclick=()=>{token++;stop();busy=false;shots=[];redo=-1;bg='#fff2dd';$('skip').hidden=true;active=0;chosen=0;plans=[[],[]];$('layout').selectedIndex=0;$('guideMode').selectedIndex=2;init();pose(0);update();$('note').value='';layers=[];choose(null);$('border').value='#DE232C';$('ink').value='#196B3B';say('Ready for a new strip!')}
@@ -191,7 +191,7 @@ function printStrip(){if(busy||shots.length!==4)return;paint();$('feedback').tex
 $('preview').onclick=printStrip;$('back').onclick=()=>$('done').close()
 $('save').onclick=()=>{let a=document.createElement('a');a.download='KK-Snap-Lepak.png';a.href=P.toDataURL();a.click()}
 $('share').onclick=()=>P.toBlob(async b=>{let files=[new File([b],'KK-Snap.png',{type:'image/png'})];try{if(!navigator.canShare?.({files}))throw Error();await navigator.share({files})}catch(e){if(e.name!=='AbortError')$('feedback').textContent='Use Save PNG, then share from your photos.'}})
-init();Promise.all([...Array.from({length:8},(_,i)=>'mas'+i+'.webp'),'logo.png','gasing.png'].map(async(s,i)=>{let a=assets[i]=new Image();a.src=s;await a.decode()})).then(async()=>{await document.fonts.load('96px J').catch(()=>{});ready=true;openFrame(0);loop();update();say('Tap the red shutter to take a photo.')}).catch(()=>say('Missing artwork. Reload or check the uploaded files.'))
+init();Promise.all([...Array.from({length:8},(_,i)=>'mas'+i+'.webp'),'logo.png','kk-top-v9.png'].map(async(s,i)=>{let a=assets[i]=new Image();a.src=s;await a.decode()})).then(async()=>{await document.fonts.load('96px J').catch(()=>{});ready=true;openFrame(0);loop();update();say('Tap the red shutter to take a photo.')}).catch(()=>say('Missing artwork. Reload or check the uploaded files.'))
 let layers=[],current=null,grab=null
 const tones={Green:'196B3B',Orange:'E75F25',Red:'DE232C',Cream:'FCF0E0',Yellow:'FFBB0D'}
 for(const [name,hex] of Object.entries(tones)){
@@ -217,7 +217,7 @@ function sticker(path,title){
  image.onload=()=>b.disabled=false;image.src=path+'.png';b.append(image)
 }
 for(const t of ['star','heart'])for(const [n,v] of Object.entries(tones))sticker(t+'-'+v,n+' '+t)
-for(const t of ['camera','headphones','soda','drink','lightning','gasing'])sticker(t,t)
+for(const t of ['camera','soda','drink','lightning','gasing'])sticker(t==='gasing'?'kk-top-v9':t,t)
 $('del').onclick=()=>{layers=layers.filter(o=>o!==current);choose(layers.at(-1));paint()}
 $('scale').oninput=e=>{if(current){resize(current,+e.target.value);paint()}}
 $('angle').oninput=e=>{if(current){current.angle=+e.target.value;paint()}}
