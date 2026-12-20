@@ -40,19 +40,68 @@ function btn(id,t,fn){let b=document.createElement('button');b.textContent=t;b.o
 for(let j=0;j<2;j++){$('poses').insertAdjacentHTML('beforeend','<div class=row><button id=b'+j+'>'+['Kent','Kate'][j]+'</button><select aria-label="Pose '+(j+1)+'" id=p'+j+'>'+poses.map(t=>'<option>'+t+'</option>').join('')+'</select></div>');}
 for(let j=0;j<2;j++){$('b'+j).onclick=()=>select(j);$('p'+j).onchange=e=>{let prev={...items[1-j]};items[j].p=e.target.selectedIndex;position();Object.assign(items[1-j],prev);remember();select(j);draw()}}
 for(let [j,c] of ['#fff2dd','#ffce28','#f7831e','#00843d','#ed1c24'].entries()){let b=btn('colors','',()=>{bg=c;stop();guide()});b.className='sw';b.style.background=c;b.title=['Cream','Yellow','Orange','Green','Red'][j]}
+
 for(let j=1;j<=4;j++)$('labels').insertAdjacentHTML('beforeend','<input maxlength=24 placeholder="Photo '+j+'">')
 $('flip').onclick=()=>{items[chosen].flip=!items[chosen].flip;remember()}
 $('size').oninput=e=>{custom=true;items[chosen].s=+e.target.value;remember()}
 $('remove').onclick=()=>{if(chosen>=2)items.splice(chosen,1);select(0)}
 $('place').onclick=()=>{position();remember();select(0)}
-function stop(){serial++;if(V.srcObject)V.srcObject.getTracks().forEach(t=>t.stop());V.srcObject=null;source=null;$('adjust').hidden=true;$('offset').value=50}
+let facing='user',opening=false
+function zoomTo(n){
+ $('zoom').value=Math.max(1,Math.min(3,n)).toFixed(1)
+ $('level').textContent=(+$('zoom').value).toFixed(1)+'×'
+ $('minus').disabled=+$('zoom').value<=1
+ $('plus').disabled=+$('zoom').value>=3
+}
+$('zoom').oninput=e=>zoomTo(+e.target.value)
+$('minus').onclick=()=>zoomTo(+$('zoom').value-.1)
+$('plus').onclick=()=>zoomTo(+$('zoom').value+.1)
+$('normal').onclick=()=>zoomTo(1)
+zoomTo(1)
+function stop(){
+ serial++;opening=false
+ if(V.srcObject)V.srcObject.getTracks().forEach(t=>t.stop())
+ V.srcObject=null;source=null;$('adjust').hidden=true;$('switchCam').hidden=true
+ $('offset').value=50;zoomTo(1);update()
+}
 window.addEventListener('pagehide',stop)
-$('clear').onclick=()=>{stop();$('layout').selectedIndex=1;openFrame(active);who(2);say('Mascots only')}
-$('cam').onclick=async()=>{stop();let n=serial;try{let stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:'user',width:{ideal:1920}},audio:false});if(n!==serial){stream.getTracks().forEach(t=>t.stop());return}V.srcObject=stream;await V.play();if(n!==serial)return;source=V;people();select(0);say('You’re in the middle!')}catch{if(n===serial){stop();say('Camera unavailable. Allow camera access on HTTPS or upload a photo.')}}}
+$('clear').onclick=()=>{if(!busy){stop();$('layout').selectedIndex=1;openFrame(active);who(2);say('Mascots only')}}
+async function camera(target,swap=false){
+ if(busy||opening)return
+ const previous=facing
+ stop();opening=true;update();say('Opening camera…')
+ const n=serial
+ async function connect(mode,strict){
+  const stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:strict?{exact:mode}:{ideal:mode},width:{ideal:1920}},audio:false})
+  const release=()=>stream.getTracks().forEach(t=>t.stop())
+  if(n!==serial){release();return}
+  const track=stream.getVideoTracks()[0]
+  const actual=track.getSettings?.().facingMode||mode
+  if(strict&&actual!==mode){release();throw Error('Camera unavailable')}
+  V.srcObject=stream
+  try{await V.play()}catch(e){release();throw e}
+  if(n!==serial){release();return}
+  facing=actual;source=V
+  if(!swap){people();select(0)}
+  $('adjust').hidden=false;$('switchCam').hidden=false
+  $('switchCam').textContent=facing==='user'?'Use rear camera':'Use front camera'
+  say(facing==='user'?'Front camera ready.':'Rear camera ready.')
+ }
+ try{await connect(target,swap)}
+ catch(e){
+  if(n!==serial)return
+  if(swap&&e.name!=='NotAllowedError'){
+   try{await connect(previous,false);if(n===serial)say('No other camera available.');return}catch{}
+  }
+  if(n===serial){stop();say('Allow camera access on HTTPS or upload a photo.')}
+ }finally{if(n===serial){opening=false;update()}}
+}
+$('cam').onclick=()=>camera('user')
+$('switchCam').onclick=()=>camera(facing==='user'?'environment':'user',true)
 $('file').onchange=async e=>{let file=e.target.files[0];if(!file)return;stop();let n=serial,img=new Image(),url=URL.createObjectURL(file);try{img.src=url;await img.decode();if(n===serial){source=img;people();select(0);say('Photo ready. Tap the shutter.')}}catch{say('Try a JPG or PNG photo.')}finally{URL.revokeObjectURL(url);e.target.value=''}}
 function draw(){
 g.fillStyle=bg;g.fillRect(0,0,1440,900)
-if(source){let v=source===V,w=v?V.videoWidth:source.naturalWidth,h=v?V.videoHeight:source.naturalHeight,k=Math.max(1440/w,900/h);if(w&&h){g.save();if(v){g.translate(1440,0);g.scale(-1,1)}g.drawImage(source,(1440-w*k)*$('offset').value/100,(900-h*k)*$('offset').value/100,w*k,h*k);g.restore()}}
+if(source){let v=source===V,w=v?V.videoWidth:source.naturalWidth,h=v?V.videoHeight:source.naturalHeight,k=Math.max(1440/w,900/h)*Number($('zoom').value);if(w&&h){g.save();if(v&&facing==='user'){g.translate(1440,0);g.scale(-1,1)}g.drawImage(source,(1440-w*k)*$('offset').value/100,(900-h*k)*$('offset').value/100,w*k,h*k);g.restore()}}
 items.forEach((o,i)=>{if(!o.show)return
 g.save();g.translate(o.x,o.y);if(o.flip)g.scale(-1,1)
 if(i<2){let a=assets[o.p*2+i],ar=a.width/a.height,h=Math.min(900,730/ar)*o.s,w=h*ar;o.w=w;o.h=h;g.drawImage(a,-w/2,-h,w,h)}
@@ -65,7 +114,7 @@ F.onpointerup=F.onpointercancel=()=>{if(drag)remember();drag=null}
 function say(t){$('msg').textContent=t}
 function pose(j){openFrame(j);F.animate([{transform:'scale(.98)'},{transform:'scale(1)'}],{duration:220})}
 for(let j=0;j<4;j++)btn('frames','0'+(j+1),()=>{if(busy)return;openFrame(j);say('Editing frame '+(j+1)+'. '+(shots[j]?'Tap its thumbnail to retake.':'Your changes are saved for this frame.'))})
-function update(){let n=shots.length;$('num').textContent='0'+n+' / 04';$('preview').hidden=n!==4;$('shoot').disabled=busy||!ready||n===4&&redo<0;slots.forEach((b,i)=>{b.classList.toggle('on',redo===i);b.replaceChildren(shots[i]||'0'+(i+1))})}
+function update(){$('switchCam').disabled=$('cam').disabled=busy||opening;$('file').disabled=$('clear').disabled=busy;let n=shots.length;$('num').textContent='0'+n+' / 04';$('preview').hidden=n!==4;$('shoot').disabled=busy||opening||!ready||n===4&&redo<0;slots.forEach((b,i)=>{b.classList.toggle('on',redo===i);b.replaceChildren(shots[i]||'0'+(i+1))})}
 slots.forEach((b,i)=>b.onclick=()=>{if(!busy&&shots[i]){redo=redo===i?-1:i;pose(redo<0?shots.length%4:i);update();say(redo<0?'Retake cancelled':'Retaking photo '+(i+1)+'. Tap the shutter.')}})
 $('skip').onclick=()=>skip=true
 $('shoot').onclick=async()=>{if(busy)return;busy=true;let key=token;update()
@@ -78,10 +127,13 @@ $('reset').onclick=()=>{token++;stop();busy=false;shots=[];redo=-1;bg='#fff2dd';
 function printStrip(){if(busy||shots.length!==4)return;let c=P.getContext('2d');c.fillStyle='#fff3e1';c.fillRect(0,0,1200,3600)
 for(let y of [0,3500])for(let j=0;j<2;j++)for(let x=0;x<24;x++){c.fillStyle=(x+j)%2?'white':$('border').value;c.fillRect(x*50,y+j*50,50,50)}
 c.drawImage(assets[8],360,114,480,251);c.textAlign='center'
-shots.forEach((img,i)=>{let y=390+i*718;c.drawImage(img,60,y,1080,675);let t=$('labels').children[i].value.trim();if(t){c.font='bold 44px Arial';c.fillStyle='#fff3e1';let w=Math.min(1050,c.measureText(t).width+48);c.fillRect(600-w/2,y+595,w,70);c.fillStyle='#075734';c.fillText(t,600,y+646,1010)}})
-c.fillStyle='#075734';c.font='96px J';c.fillText('Nak Lepak? Jom KK!',600,3380,1090);c.font='bold 48px Arial';c.fillText($('note').value,600,3453,1080)
+shots.forEach((img,i)=>{let y=390+i*718;c.drawImage(img,60,y,1080,675);let t=$('labels').children[i].value.trim();if(t){c.font='46px J, Arial';c.fillStyle='#fff3e1';let w=Math.min(1050,c.measureText(t).width+48);c.fillRect(600-w/2,y+595,w,70);c.fillStyle='#075734';c.fillText(t,600,y+646,1010)}})
+c.fillStyle='#075734';const message=$('note').value.trim()||'Nak Lepak? Jom KK!'
+let size=96
+do{c.font=size+'px J, Arial, sans-serif';size-=2}while(size>36&&c.measureText(message).width>1080)
+c.textBaseline='middle';c.fillText(message,600,3370,1080);c.textBaseline='alphabetic'
 $('feedback').textContent='';$('done').showModal();P.classList.remove('print');void P.offsetWidth;P.classList.add('print');play('print');setTimeout(()=>{if($('done').open)play('ding')},2000)}
 $('preview').onclick=printStrip;$('back').onclick=()=>$('done').close()
 $('save').onclick=()=>{let a=document.createElement('a');a.download='KK-Snap-Lepak.png';a.href=P.toDataURL();a.click()}
 $('share').onclick=()=>P.toBlob(async b=>{let files=[new File([b],'KK-Snap.png',{type:'image/png'})];try{if(!navigator.canShare?.({files}))throw Error();await navigator.share({files})}catch(e){if(e.name!=='AbortError')$('feedback').textContent='Use Save PNG, then share from your photos.'}})
-init();Promise.all([...Array.from({length:8},(_,i)=>'mas'+i+'.webp'),'logo.png'].map(async(s,i)=>{let a=assets[i]=new Image();a.src=s;await a.decode()})).then(()=>{ready=true;openFrame(0);loop();update();say('Tap the red shutter to take a photo.')}).catch(()=>say('Missing artwork. Reload or check the uploaded files.'))
+init();Promise.all([...Array.from({length:8},(_,i)=>'mas'+i+'.webp'),'logo.png','gasing.png'].map(async(s,i)=>{let a=assets[i]=new Image();a.src=s;await a.decode()})).then(async()=>{await document.fonts.load('96px J').catch(()=>{});ready=true;openFrame(0);loop();update();say('Tap the red shutter to take a photo.')}).catch(()=>say('Missing artwork. Reload or check the uploaded files.'))
